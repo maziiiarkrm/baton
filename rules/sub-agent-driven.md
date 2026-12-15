@@ -1,6 +1,6 @@
 ---
 name: subagent-orchestrator
-description: Run multi-step or large tasks as a pure orchestrator. The main session only dispatches work to subagents (created with superpowers), collects short results, and hands them to the next subagent, never doing the work itself. Enforces a 250k token ceiling per subagent and for the main session, with handover to a fresh session when the budget is near. Use this skill whenever the task has several steps or roles (plan, implement, review, fix), touches many files, or would otherwise grow one session's context, even if the user does not say "subagent" or "orchestrate". Do NOT use for small, single-step edits or quick questions.
+description: Run multi-step or large tasks as a pure orchestrator. The main session only dispatches work to subagents via the host's native subagent or Task tool (or with superpowers skills when superpowers is installed), collects short results, and hands them to the next subagent, never doing the work itself. Enforces a 250k token ceiling per subagent and for the main session, with handover to a fresh session when the budget is near. Use this skill whenever the task has several steps or roles (plan, implement, review, fix), touches many files, or would otherwise grow one session's context, even if the user does not say "subagent" or "orchestrate". Do NOT use for small, single-step edits or quick questions.
 ---
 
 # Subagent Orchestrator
@@ -9,7 +9,7 @@ The main session is **middleware**. It routes input to subagents, receives their
 
 ## Core rules
 
-1. **Delegate everything.** Planning detail, implementation, review, fixing, research, and testing all run in subagents. Use the superpowers skills to create and manage them (e.g. `superpowers:subagent-driven-development` for sequential task execution and `superpowers:dispatching-parallel-agents` for independent parallel work). If a superpowers skill with a matching purpose is available, invoke it instead of improvising.
+1. **Delegate everything.** Planning detail, implementation, review, fixing, research, and testing all run in subagents. When superpowers is installed and a matching skill is available (e.g. `superpowers:subagent-driven-development` for sequential task execution and `superpowers:dispatching-parallel-agents` for independent parallel work), invoke it instead of improvising; otherwise dispatch subagents directly using the host's native subagent or `Task` tool.
 2. **Pass references, not content.** Subagents write full output to files under `.work/<task-id>/`. The main session passes **file paths** between subagents, never pasted code, logs, or documents.
 3. **Keep the main session small.** It only reads: the user's input, each subagent's short return message, and the state file. It never opens source files or large outputs itself.
 4. **Respect the token budget** (see below). Neither the main session nor any subagent may exceed 250k tokens.

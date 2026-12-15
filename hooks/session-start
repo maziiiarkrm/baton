@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# SessionStart hook for Baton plugin (Claude Code, Cursor, Copilot CLI)
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
+  PLUGIN_ROOT="${CURSOR_PLUGIN_ROOT}"
+elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+  PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}"
+else
+  PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+fi
+
+strip_frontmatter() {
+  local file="$1"
+  if [ ! -f "$file" ]; then
+    return 0
+  fi
+  awk '
+    NR == 1 && /^---[[:space:]]*$/ { in_fm = 1; next }
+    in_fm && /^---[[:space:]]*$/ { in_fm = 0; next }
+    !in_fm { print }
+  ' "$file"
+}
+
+sub_agent_content="$(strip_frontmatter "${PLUGIN_ROOT}/rules/sub-agent-driven.md")"
+quality_content="$(strip_frontmatter "${PLUGIN_ROOT}/rules/workflow-quality.md")"
+routing_content="$(strip_frontmatter "${PLUGIN_ROOT}/rules/workflow-routing.md")"
+
+combined="<BATON_ORCHESTRATOR>
+${sub_agent_content}
+
+${quality_content}
+
+${routing_content}
+</BATON_ORCHESTRATOR>"
+
+escaped="$(printf '%s' "$combined" | awk '
+  BEGIN { ORS = "" }
+  NR > 1 { printf "\\n" }
+  {
+    gsub(/\\/, "\\\\")
+    gsub(/"/, "\\\"")
+    gsub(/\r/, "\\r")
+    gsub(/\t/, "\\t")
+    printf "%s", $0
+  }
+')"
+
+if [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
+  printf '{"additional_context": "%s"}\n' "$escaped"
+elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -z "${COPILOT_CLI:-}" ]; then
+  printf '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "%s"}}\n' "$escaped"
+else
+  printf '{"additionalContext": "%s"}\n' "$escaped"
+fi
+
+exit 0

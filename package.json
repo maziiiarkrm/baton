@@ -1,0 +1,32 @@
+{
+  "name": "baton",
+  "version": "1.0.0",
+  "description": "Baton: subagent orchestration, workflow quality gates, and progressive skill routing plugin for coding agents",
+  "type": "module",
+  "main": ".opencode/plugins/baton.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maziiiarkrm/baton.git"
+  },
+  "author": "maziar karimi <maziiiarkrm@gmail.com>",
+  "license": "MIT",
+  "keywords": [
+    "opencode",
+    "claude-code",
+    "cursor",
+    "codex",
+    "pi-package",
+    "skills",
+    "subagents",
+    "orchestration",
+    "workflow"
+  ],
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

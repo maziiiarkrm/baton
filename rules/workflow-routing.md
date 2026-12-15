@@ -3,9 +3,9 @@
 These additions supplement existing rules; they do not migrate, replace, or unload
 existing instructions or skills. Apply existing orchestration triggers unchanged.
 
-OpenCode discovers global skills and advertises their IDs/descriptions without
+The host agent discovers available skills and advertises their IDs/descriptions without
 their full bodies. When the conditions below match, load the exact ID using the
-native `skill` tool before applying the technique. Do not preload every skill.
+native `skill` (or `Skill`) tool before applying the technique. Do not preload every skill.
 
 - Load `blind-ab-review` for explicit comparison or consequential selection with
   TWO existing meaningful alternatives and agreed criteria. One alternative,

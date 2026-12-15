@@ -1,0 +1,35 @@
+{
+  "name": "baton",
+  "version": "1.0.0",
+  "description": "Subagent orchestration, workflow quality gates, and progressive skill routing for coding agents",
+  "author": {
+    "name": "maziar karimi",
+    "email": "maziiiarkrm@gmail.com"
+  },
+  "homepage": "https://github.com/maziiiarkrm/baton",
+  "repository": "https://github.com/maziiiarkrm/baton",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "subagents",
+    "orchestration",
+    "workflow",
+    "quality-gates",
+    "code-review"
+  ],
+  "skills": "./skills/",
+  "hooks": {},
+  "interface": {
+    "displayName": "Baton",
+    "shortDescription": "Subagent orchestration, workflow quality gates, and progressive skill routing",
+    "longDescription": "Keep the main coding agent session lean by delegating multi-step work to subagents with a 250k token budget ceiling, acceptance coverage ledgers, and progressive skill loading.",
+    "developerName": "maziar karimi",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/maziiiarkrm/baton"
+  }
+}
