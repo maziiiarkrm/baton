@@ -1,27 +1,30 @@
 ---
 name: subagent-orchestrator
-description: Run multi-step or large tasks as a pure orchestrator. The main session only dispatches work to subagents via the host's native subagent or Task tool (or with superpowers skills when superpowers is installed), collects short results, and hands them to the next subagent, never doing the work itself. Enforces a 250k token ceiling per subagent and for the main session, with handover to a fresh session when the budget is near. Use this skill whenever the task has several steps or roles (plan, implement, review, fix), touches many files, or would otherwise grow one session's context, even if the user does not say "subagent" or "orchestrate". Do NOT use for small, single-step edits or quick questions.
+description: Run multi-step or large cross-module tasks as a pure orchestrator. The main session only dispatches work to subagents via the host's native subagent or Task tool (or with superpowers skills when superpowers is installed), collects short results, and hands them to the next subagent, never doing the work itself. Enforces a 250k token ceiling per subagent and for the main session, with handover to a fresh session when the budget is near. Use this skill ONLY when the task spans several distinct implementation steps, touches multiple modules (>2 files across modules), or would otherwise grow one session's context. Do NOT use for quick questions, read-only investigations, system/process diagnostics, single-area bug fixes, or simple 1-2 file tasks — execute those directly in the main session.
 ---
 
 # Subagent Orchestrator
 
-The main session is **middleware**. It routes input to subagents, receives their results, and routes those results to the next subagent. It does not implement, review, or debug anything itself.
+For substantial, multi-module tasks, the main session is **middleware**. It routes input to subagents, receives their results, and routes those results to the next subagent. Do not spawn Planner -> Implementor -> Reviewer subagent chains for quick questions, read-only investigations, diagnostics, or 1–2 file tasks (which bloats session tables and polling overhead).
 
 ## Core rules
 
-1. **Delegate everything.** Planning detail, implementation, review, fixing, research, and testing all run in subagents. When superpowers is installed and a matching skill is available (e.g. `superpowers:subagent-driven-development` for sequential task execution and `superpowers:dispatching-parallel-agents` for independent parallel work), invoke it instead of improvising; otherwise dispatch subagents directly using the host's native subagent or `Task` tool.
+1. **Delegate substantial multi-step work.** When a task qualifies for orchestration, planning detail, implementation, review, fixing, research, and testing run in subagents. When superpowers is installed and a matching skill is available (e.g. `superpowers:subagent-driven-development` for sequential task execution and `superpowers:dispatching-parallel-agents` for independent parallel work), invoke it instead of improvising; otherwise dispatch subagents directly using the host's native subagent or `Task` tool.
 2. **Pass references, not content.** Subagents write full output to files under `.work/<task-id>/`. The main session passes **file paths** between subagents, never pasted code, logs, or documents.
-3. **Keep the main session small.** It only reads: the user's input, each subagent's short return message, and the state file. It never opens source files or large outputs itself.
+3. **Keep the main session small.** During orchestrated runs, it only reads: the user's input, each subagent's short return message, and the state file. It never opens source files or large outputs itself.
 4. **Respect the token budget** (see below). Neither the main session nor any subagent may exceed 250k tokens.
+5. **Never use file-editing tools on large generated data or JSON artifacts.** Do not use `write`, `edit`, or `patch` on large generated files or JSON artifacts (`>100 KB`, lockfiles, build outputs, or `graphify-out/*.json` / `.graphify_*.json`), because tool inputs/diffs are stored verbatim in session history and bloat the database. Always generate or update large data/JSON files via shell or Python scripts (`python3 -c ...`, `jq`, `node -e`).
+6. **Prevent orphaned background processes after shell timeouts.** Foreground `shell` commands that hit their timeout may move to the background instead of stopping. Prefer scoped lint/test commands over whole-repo runs, never leave linters, test runners, or watchers (`eslint`, `nx`, `jest`, `vitest`, `tsc --watch`, `graphify --watch`) running in the background after a timeout, and check `ps` / terminate leftover runaway processes (`kill -TERM`) before completing a task.
 
 ### What the main session MAY do directly
+- Execute read-only investigations, diagnostics, quick questions, and simple 1–2 file edits or bug fixes directly without spawning subagents.
 - Ask the user clarifying questions.
 - Run trivial commands (`git status`, listing `.work/`) to check state.
 - Validate a result's *shape* (status present, `NEXT` present when `PARTIAL`/`BLOCKED`, word count `<= 300`, `OUTPUT FILES` exist on disk, and role write scope respected).
 - Make accept / reject / escalate decisions.
 - Write and update `.work/state.md` and `.work/handover.md` (via `session-lifecycle` when needed).
 
-Anything beyond that goes to a subagent.
+Anything beyond that in a multi-step orchestrated task goes to a subagent.
 
 ## Roles
 
@@ -121,7 +124,9 @@ This makes the workflow resumable at any point and feeds the handover document.
 
 ## Anti-patterns
 
-- Reading source files or full outputs in the main session "just to check".
+- Spawning Planner/Implementor/Reviewer subagent chains for read-only investigations, diagnostics, or 1–2 file fixes.
+- Using `write`, `edit`, or `patch` tools on large generated data or JSON files (`>100 KB`), or leaving timed-out background `shell` processes (`eslint`, `nx`, `jest`, `vitest`, watchers) running.
+- Reading source files or full outputs in the main session "just to check" during an orchestrated multi-task workflow.
 - Pasting subagent output into the next subagent's prompt instead of passing a path.
 - Letting a reviewer or researcher edit product code.
 - Giving a subagent several unrelated tasks.

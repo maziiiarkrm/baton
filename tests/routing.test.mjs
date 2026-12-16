@@ -63,7 +63,8 @@ function evaluateRoutingScenario(scenario) {
     scenario.isExplanation ||
     scenario.isSingleSmallEdit ||
     scenario.isQuickQuestion ||
-    scenario.isRoutineLookup
+    scenario.isRoutineLookup ||
+    scenario.isReadOnlyDiagnostic
   ) {
     return { route: 'DIRECT', skill: null };
   }
@@ -286,6 +287,13 @@ test('routing checks (workflow-quality.md #4): realistic positive cases route to
       expectedRoute: 'STANDARD_FLOW',
       excludedSkill: 'regression-triage',
       expectedExclusionPattern: /Cycle #1 minor review comments/i,
+    },
+    {
+      name: 'Read-only system/process diagnostic stays direct without spawning orchestrator or coverage ledger',
+      scenario: { isReadOnlyDiagnostic: true, isMultiTaskPlan: true, coverageAction: 'audit' },
+      expectedRoute: 'DIRECT',
+      excludedSkill: 'acceptance-coverage-ledger',
+      expectedExclusionPattern: /single small edit|read-only diagnostics/i,
     },
   ];
 

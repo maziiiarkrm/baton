@@ -84,6 +84,15 @@ test('workflow-routing.md is harness-neutral and routes all 7 skills with positi
   assert.match(workflowRouting, /Routine grep lookup/);
 });
 
+test('sub-agent-driven.md includes guardrails against unnecessary subagent fan-out, large JSON write/edit/patch bloat, and orphaned background processes', () => {
+  assert.match(subAgentDriven, /read-only investigations|diagnostics/i);
+  assert.match(subAgentDriven, /1[–-]2 file/i);
+  assert.match(subAgentDriven, /Never use file-editing tools on large generated data or JSON artifacts/i);
+  assert.match(subAgentDriven, />100 KB/);
+  assert.match(subAgentDriven, /Prevent orphaned background processes after shell timeouts/i);
+  assert.match(subAgentDriven, /kill -TERM/);
+});
+
 test('all core rule files stay concise and follow personal .md line-count discipline', () => {
   for (const [name, content] of [
     ['rules/sub-agent-driven.md', subAgentDriven],
