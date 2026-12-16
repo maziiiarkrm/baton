@@ -48,11 +48,13 @@ ${parts.join('\n\n---\n\n')}
   return cachedBootstrap;
 };
 
-const loadSkills = () => {
+export const loadSkills = () => {
   const skills = [];
   let entries;
   try {
-    entries = fs.readdirSync(skillsDir, { withFileTypes: true });
+    entries = fs
+      .readdirSync(skillsDir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name));
   } catch (err) {
     console.error(`[baton] Failed to read skills directory at ${skillsDir}:`, err);
     return skills;
@@ -222,6 +224,20 @@ const setup = async (ctx) => {
     await ctx.session.hook(hookName, injectBootstrap);
   }
 };
+
+export {
+  VALID_ROLES,
+  VALID_STATUSES,
+  validateTaskBrief,
+  validateSubagentReturn,
+  evaluateTokenBudget,
+  validateRoleScope,
+  validateStateFile,
+  validateHandoverDoc,
+  checkParallelConflicts,
+  validateCoverageLedger,
+  validateAbSnapshot,
+} from '../../lib/validators.js';
 
 export default {
   id: 'baton',

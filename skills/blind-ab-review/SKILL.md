@@ -27,25 +27,31 @@ include the skill ID, concise goal and constraints, and artifact paths, not past
 
 1. **Coordinator:** identify the original brief, two artifact paths, shared rubric,
    authorized output directory, and permissions. Delegate preparation separately.
-2. **Preparer (researcher):** create comparison-only snapshots labeled A and B.
-   Remove producer/model identity and advocacy from labels, filenames, commentary,
-   and evidence presentation; preserve technical facts, limitations, and provenance.
-   Retain identity mapping separately in a private coordinator-only provenance file,
-   excluded from reviewer inputs. Never alter canonical artifacts or copy secrets.
-   Apply the same requirements, constraints, presentation structure, and evidence
-   standards to both; preserve unequal results and explicitly mark missing evidence.
-   Use neutral order, optionally randomized when supported; no special tool required.
+2. **Preparer (researcher):** stage comparison-only snapshots in `.work/ab/A/` and
+   `.work/ab/B/`. Strip producer/model identity and advocacy while preserving facts.
+   Write identity mapping only to `.work/ab/provenance.json`, strictly excluded from
+   reviewer `INPUTS`. Never alter canonical artifacts or copy secrets.
 3. **Fresh reviewer:** not a producer and separate from the preparer; read-only
-   except its assigned report. Receive the original task brief and shared criteria
-   plus anonymized artifact/evidence paths, never a claimed winner or provenance map.
-   If the brief itself leaks identity or preference, flag the limitation rather than
-   silently changing requirements or promising blindness. Do not infer producers.
+   except its assigned report. Receive the original task brief, shared criteria,
+   and `.work/ab/A/` + `.work/ab/B/` paths, never `.work/ab/provenance.json` or a
+   claimed winner. Flag brief-level identity leaks rather than promising blindness.
 4. **Reviewer:** compare correctness, security, fit, maintainability, and evidence
-   as relevant to the agreed rubric. Cite specific evidence and tradeoffs. Existing
-   test reports are evidence, not proof the reviewer executed tests. Do not execute
-   code or tests unless separately authorized, or invent results or scores.
+   against the agreed rubric. Cite specific evidence and tradeoffs. Existing test
+   reports are evidence, not proof the reviewer executed tests. Do not execute code
+   or tests unless separately authorized, or invent results or scores.
 5. **Coordinator:** receive the short verdict and detailed comparison path. Accept,
    reject, or escalate within the original scope; selection does not authorize edits.
+
+## Snapshot preparation checklist
+
+The preparer must verify every item before returning snapshot paths:
+
+- Stage isolated copies under `.work/ab/A/` and `.work/ab/B/` with normalized file layout.
+- Strip model names, agent IDs, author labels, git commit metadata, and self-advocacy comments.
+- Record provenance only in `.work/ab/provenance.json`:
+  `{ "A": "<source>", "B": "<source>", "criteria": "<path>", "randomized": true|false }`.
+- Confirm `.work/ab/provenance.json` is omitted from reviewer `INPUTS` and snapshot trees.
+- Preserve unequal test results or missing evidence explicitly; never fabricate parity.
 
 ## Required comparison output
 
@@ -67,15 +73,15 @@ report that blocker; ordinary nonblind review requires an explicit, disclosed fa
 ## Example and red flags
 
 The user asks to compare two existing retry designs under agreed criteria for
-idempotency, bounded retries, and maintainability. A preparer removes author labels;
-a fresh reviewer compares both using the same brief and reports that missing timeout
-evidence prevents selection. No second implementation or test execution is implied.
+idempotency, bounded retries, and maintainability. A preparer stages `.work/ab/A/`
+and `.work/ab/B/`, strips author labels, and writes `.work/ab/provenance.json`; a
+fresh reviewer compares both and reports that missing timeout evidence prevents selection.
 
-Stop for identity leaks, producer-as-reviewer, unequal framing, or pressure to pick
-a winner without evidence. Correct framing or disclose NONBLIND; do not claim fairness
-merely because the files were renamed A and B.
+Red flags: identity leaks in `.work/ab/A/` or `.work/ab/B/`, passing `provenance.json`
+to the reviewer, producer-as-reviewer, unequal framing, or forcing a winner without
+evidence. Disclose NONBLIND rather than claiming fairness from renaming files alone.
 
 ## Reference
 
-Adapted, not fetched on normal use; this local guidance allows inconclusive verdicts:
-https://github.com/anthropics/skills/blob/main/skills/skill-creator/agents/comparator.md
+Local bounded adaptation; upstream references are not fetched on normal use:
+- https://github.com/anthropics/skills/blob/main/skills/skill-creator/agents/comparator.md

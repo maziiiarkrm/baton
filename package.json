@@ -5,7 +5,12 @@
   "type": "module",
   "main": ".opencode/plugins/baton.js",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./validators": "./lib/validators.js",
+    "./plugin": "./.opencode/plugins/baton.js"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
   },
   "repository": {
     "type": "git",

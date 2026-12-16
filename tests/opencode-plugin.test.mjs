@@ -1,6 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import plugin, { BatonPlugin, BOOTSTRAP_MARKER, getBootstrapContent } from '../index.js';
+import plugin, {
+  BatonPlugin,
+  BOOTSTRAP_MARKER,
+  getBootstrapContent,
+  loadSkills,
+  VALID_ROLES,
+  VALID_STATUSES,
+  validateTaskBrief,
+  validateSubagentReturn,
+  evaluateTokenBudget,
+  validateRoleScope,
+  validateStateFile,
+  validateHandoverDoc,
+  checkParallelConflicts,
+  validateCoverageLedger,
+  validateAbSnapshot,
+} from '../index.js';
+import * as pluginDirect from '../.opencode/plugins/baton.js';
+
+const EXPECTED_SKILLS = [
+  'acceptance-coverage-ledger',
+  'blind-ab-review',
+  'decision-propagation',
+  'iterative-context-retrieval',
+  'parallel-conflict-check',
+  'regression-triage',
+  'session-lifecycle',
+];
 
 test('getBootstrapContent bundles all 3 rule files with BOOTSTRAP_MARKER', () => {
   const content = getBootstrapContent();
@@ -10,7 +37,34 @@ test('getBootstrapContent bundles all 3 rule files with BOOTSTRAP_MARKER', () =>
   assert.match(content, /# Progressive Routing for New Workflow Additions/);
 });
 
-test('V2 setup registers blind-ab-review and iterative-context-retrieval and isolates per-skill errors', async () => {
+test('index.js and .opencode/plugins/baton.js re-export all mechanical validators and constants', () => {
+  const exportedFns = [
+    validateTaskBrief,
+    validateSubagentReturn,
+    evaluateTokenBudget,
+    validateRoleScope,
+    validateStateFile,
+    validateHandoverDoc,
+    checkParallelConflicts,
+    validateCoverageLedger,
+    validateAbSnapshot,
+  ];
+  for (const fn of exportedFns) {
+    assert.equal(typeof fn, 'function');
+  }
+  assert.deepEqual(VALID_ROLES, ['planner', 'implementor', 'reviewer', 'fixer', 'researcher']);
+  assert.deepEqual(VALID_STATUSES, ['DONE', 'PARTIAL', 'BLOCKED', 'FAILED']);
+  assert.equal(pluginDirect.validateTaskBrief, validateTaskBrief);
+  assert.equal(pluginDirect.evaluateTokenBudget, evaluateTokenBudget);
+  assert.equal(pluginDirect.validateCoverageLedger, validateCoverageLedger);
+  assert.equal(typeof loadSkills, 'function');
+  assert.deepEqual(
+    loadSkills().map((s) => s.id),
+    EXPECTED_SKILLS,
+  );
+});
+
+test('V2 setup registers all 7 skills and isolates per-skill errors', async () => {
   const added = [];
   const hooks = {};
   const ctx = {
@@ -33,7 +87,14 @@ test('V2 setup registers blind-ab-review and iterative-context-retrieval and iso
   };
 
   await plugin.setup(ctx);
-  assert.deepEqual(added.map((s) => s.id).sort(), ['blind-ab-review', 'iterative-context-retrieval']);
+  assert.deepEqual(
+    added.map((s) => s.id).sort(),
+    EXPECTED_SKILLS,
+  );
+  for (const skill of added) {
+    assert.ok(skill.description && skill.description.startsWith('Use when'));
+    assert.ok(skill.content && skill.content.length > 100);
+  }
   assert.ok(hooks.context && hooks.compaction && hooks.generate);
 
   // Top-level session gets bootstrap once, not duplicated on second call

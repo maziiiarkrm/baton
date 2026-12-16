@@ -17,21 +17,21 @@ The main session is **middleware**. It routes input to subagents, receives their
 ### What the main session MAY do directly
 - Ask the user clarifying questions.
 - Run trivial commands (`git status`, listing `.work/`) to check state.
-- Validate a result's *shape* (status present, output file exists, contract followed).
+- Validate a result's *shape* (status present, `NEXT` present when `PARTIAL`/`BLOCKED`, word count `<= 300`, `OUTPUT FILES` exist on disk, and role write scope respected).
 - Make accept / reject / escalate decisions.
-- Write and update the state file and handover document.
+- Write and update `.work/state.md` and `.work/handover.md` (via `session-lifecycle` when needed).
 
 Anything beyond that goes to a subagent.
 
 ## Roles
 
-| Role | Does | Limits |
+| Role | Does | Write Scope & Limits (`role-scope-guardrails`) |
 |---|---|---|
-| Planner | Breaks the goal into small tasks with inputs, outputs, and dependencies | Writes `.work/plan.md`, no code changes |
-| Implementor | Builds exactly one task | Edits only the files its task names |
-| Reviewer | Reviews the implementor's result | **Read-only**, never edits |
-| Fixer | Resolves reviewer findings | Receives only the findings and relevant files |
-| Researcher | Explores code or docs, answers specific questions | Read-only, returns a summary plus file references |
+| Planner | Breaks the goal into small tasks with inputs, outputs, dependencies, and `AC-*` coverage | Writes `.work/<task-id>/plan.md` and `coverage.md` only; no product/source edits |
+| Implementor | Builds exactly one task | Edits only files listed in its task `CONSTRAINTS` plus its assigned `.work/` report |
+| Reviewer | Reviews the implementor's result and coverage | **Strictly read-only** across repo; writes only its assigned `.work/` review report |
+| Fixer | Resolves reviewer findings | Edits only files implicated by reviewer findings and listed in `CONSTRAINTS` plus its `.work/` report |
+| Researcher | Explores code or docs, answers specific questions, or prepares A/B snapshots | **Strictly read-only** across repo; writes only its assigned `.work/` research/gap/snapshot files |
 
 Use a stronger model for planning and implementation and a lighter one for exploration and review where the platform allows it.
 
@@ -58,21 +58,21 @@ OPEN ISSUES: <short list or "none">
 NEXT: <what remains, only if PARTIAL or BLOCKED>
 ```
 
-If a subagent returns anything else, the main session asks it once to reformat from its output file. It does not read the full output itself.
+Contract validation (`contract-validation`): `STATUS: PARTIAL` or `BLOCKED` requires a non-empty `NEXT` field, every path in `OUTPUT FILES` must exist on disk, and the return message must stay `<= 300` words. If a subagent returns anything else, the main session asks it once to reformat from its output file without reading the full output itself.
 
 ## Token budget (250k hard ceiling)
 
-Token counts cannot be measured exactly, so use margins:
+Token counts cannot be measured exactly, so enforce 4-tier watermarks (`context-budget-handover`):
 
-- **Target:** stay under ~150k. **Hard stop:** ~200k, which leaves headroom below 250k.
-- **Subagents** stay small by design:
-  - One task per subagent.
-  - Read targeted line ranges or use grep, never whole large files.
-  - Never paste large logs or file dumps into context.
-  - Limit the number of files read per task (about 15 unless the task requires more; if it does, split the task).
-  - If approaching ~150k: stop, write progress to the output file, and return `STATUS: PARTIAL` with `NEXT` describing what remains.
-- **Main session:** check `/context` after every few subagent returns and before dispatching a new wave. At ~60-70% of budget (about 150-175k), trigger a handover.
-- **Oversized task:** the planner must split it. A task that cannot plausibly fit in one subagent under the limits is a planning error.
+| Tier | Token Range | Action |
+|---|---|---|
+| `OK` | `<= 150k` | Normal target for both main session and subagents |
+| `WARN` | `150k–175k` | Prepare `.work/handover.md`; subagents stop and return `STATUS: PARTIAL` with `NEXT` |
+| `HANDOVER` | `175k–200k` | Handover required before dispatching the next wave (`session-lifecycle`) |
+| `HARD_STOP` | `> 200k` | Immediate stop before the 250k hard ceiling; write `.work/handover.md` and start a fresh session |
+
+- **Subagents** stay small by design: one task per subagent, targeted line ranges or `grep` instead of whole large files, no pasted logs, ~15 files max per task (split oversized tasks in planning), and stop with `STATUS: PARTIAL` + `NEXT` if approaching `150k`.
+- **Main session:** check context usage after every few subagent returns and before dispatching a new wave. At ~60–70% of budget (`150k–175k`), trigger a handover.
 
 ## Handover and new main session
 
@@ -104,8 +104,8 @@ This makes the workflow resumable at any point and feeds the handover document.
 
 ## Workflow loop
 
-1. **Plan:** dispatch a planner. Receive `plan.md`.
-2. **Implement:** dispatch implementors per task. Run in parallel only when tasks touch **disjoint files or modules**; otherwise run sequentially (or use separate git worktrees). Max 3-4 concurrent subagents.
+1. **Plan:** dispatch a planner. Receive `.work/<task-id>/plan.md` and `coverage.md`.
+2. **Implement:** dispatch implementors per task. Before launching 2+ concurrent implementors or fixers, run `parallel-conflict-check` to verify **disjoint files, modules, and interfaces**; otherwise serialize or isolate in git worktrees. Max 3–4 concurrent subagents.
 3. **Review:** dispatch a reviewer per completed task with the task spec and result paths.
 4. **Fix:** if the reviewer reports findings, dispatch a fixer with the findings file. Then review again.
 5. **Accept:** when the review is clean, the main session marks the task done and moves to the next one.
@@ -113,17 +113,24 @@ This makes the workflow resumable at any point and feeds the handover document.
 
 ## Failure and loop control
 
-- **Max 3 review -> fix cycles per task.** After that, stop and escalate to the user with a short summary and file paths.
-- A subagent that returns `FAILED` twice on the same task: split the task or escalate. Never retry the same prompt blindly.
-- `BLOCKED`: resolve the blocker (ask the user, or dispatch a researcher), then re-dispatch.
+- **Max 3 review -> fix cycles per task.** On review->fix cycle #2 or #3, or when cross-cycle fix oscillation appears (fixing A breaks B), load `regression-triage` to require a root-cause triage brief before allowing a final targeted fix. After 3 cycles, stop and escalate to the user with a short summary and file paths.
+- A subagent that returns `FAILED` twice on the same task: trigger `regression-triage`, then split the task or escalate. Never retry the same prompt blindly.
+- `BLOCKED`: resolve the blocker (ask the user, or dispatch a researcher via `iterative-context-retrieval`), then re-dispatch.
 - `PARTIAL`: dispatch a continuation subagent with the previous output file plus the `NEXT` list.
-- Conflicting edits between parallel subagents: stop the wave, serialize the conflicting tasks.
+- Conflicting edits between parallel subagents: stop the wave, serialize the conflicting tasks (`parallel-conflict-check`).
 
 ## Anti-patterns
 
 - Reading source files or full outputs in the main session "just to check".
 - Pasting subagent output into the next subagent's prompt instead of passing a path.
-- Letting a reviewer edit code.
+- Letting a reviewer or researcher edit product code.
 - Giving a subagent several unrelated tasks.
 - Continuing past the hard stop instead of handing over.
 - Skipping the state file update.
+
+## Reference
+
+Local bounded adaptation; upstream references are not fetched on normal use:
+- https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md
+- https://github.com/obra/superpowers/blob/main/skills/dispatching-parallel-agents/SKILL.md
+- https://github.com/github/spec-kit/blob/main/templates/commands/analyze.md
